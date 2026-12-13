@@ -461,7 +461,7 @@ llama_sampler_chain_add(sampler, llama_sampler_init_greedy());
 | Binding | Spiral Binding, Cream Outer Page, 01 Copy (+ Scanned Signed Copy) |
 
 ## C. GitHub Links & Project Artifacts
-- **GitHub Repository:** `<Insert Your GitHub Repository URL Here>`
+- **GitHub Repository:** `https://github.com/SnehalBPatil1804/gramintriage-slm`
 - **Local Project Workspace:** `C:\Users\Snehal\.gemini\antigravity\scratch\rural-triage-slm`
 - **Colab Fine-Tuning & Quantization Notebooks:** `notebooks/01_finetune_qwen2_5_1_5b_triage.ipynb`, `notebooks/02_quantize_gguf_and_eval.ipynb`
 - **Android APK Artifact:** `android/app/build/outputs/apk/debug/app-debug.apk`
