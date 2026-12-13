@@ -287,8 +287,8 @@ Two complementary interfaces were implemented:
 ![Figure 2.17: On-device First-Aid SLM + RAG guidance on Android.](results/screenshots/android_slm_firstaid.png)
 *Figure 2.17: Offline First-Aid Q&A (`"I have cough in last two days"`) answered cleanly in English via `RAG On-Device SLM (Qwen2.5-1.5B)` (`32,446 ms`) grounded in `How to treat Cough?` with offline voice TTS.*
 
-![Figure 2.18: Native Android Booking screen showing real OpenStreetMap nearby hospitals near patient GPS.](results/screenshots/android_booking.png)
-*Figure 2.18: Nearby Hospitals & OPD Booking screen dynamically populated with real local hospitals (`Rural Hospital, Seloo`, `MGIMS`, `Dr. Vijay Bhalavi Hospital`) via OpenStreetMap Nominatim/Photon alongside Google Maps integration and ASHA/NHM sync.*
+![Figure 2.18: Native Android Booking screen showing real-time GPS location and live nearby hospitals in Solapur.](results/screenshots/android_booking.png)
+*Figure 2.18: Nearby Hospitals & OPD Booking screen using real-time phone GPS (`Solapur-N, Karamba, Pune Division: 17.7639, 75.8721`) dynamically populated with real local hospitals (`S S Baldawa Multispeciality Hospital`, `Dr Chidgupkar Hospital Pvt Ltd`, `Shiv Santosh Hospital, Solapur`) via OpenStreetMap Nominatim/Photon alongside Google Maps integration and ASHA/NHM sync.*
 
 ![Figure 2.19: Native Android 108 Emergency Dispatch & Live Tracker screen.](results/screenshots/android_108.png)
 *Figure 2.19: `108` Emergency Dispatch, voice dialer (`tel:108`), live GPS refresh, and Google Maps emergency hospital launcher.*
