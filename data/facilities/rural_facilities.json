@@ -1,0 +1,67 @@
+[
+  {
+    "facility_id": "HWC_KELZAR",
+    "name": "Kelzar Health & Wellness Sub-Center",
+    "name_hi": "केलझर उप-स्वास्थ्य केंद्र (HWC)",
+    "tier": "HWC",
+    "lat": 20.8315,
+    "lon": 78.7582,
+    "phone": "+91-7152-240101",
+    "opd_hours": "09:00 AM - 04:00 PM (Mon-Sat)",
+    "duty_doctor": "CHO Sunita Deshmukh",
+    "capabilities": ["OPD", "ANTENATAL", "RDT_MALARIA", "ORS_ZINC"],
+    "ambulance_base": false
+  },
+  {
+    "facility_id": "PHC_ANJI",
+    "name": "PHC Anji Primary Health Centre",
+    "name_hi": "प्राथमिक स्वास्थ्य केंद्र (PHC) अंजी",
+    "tier": "PHC",
+    "lat": 20.8054,
+    "lon": 78.6980,
+    "phone": "+91-7152-241202",
+    "opd_hours": "08:30 AM - 05:00 PM (24x7 Basic Delivery)",
+    "duty_doctor": "Dr. Rajesh Kulkarni (MO)",
+    "capabilities": ["OPD", "LAB_CBC", "TB_DMC", "BASIC_DELIVERY", "RDT_MALARIA"],
+    "ambulance_base": true
+  },
+  {
+    "facility_id": "PHC_SELOO",
+    "name": "PHC Seloo Rural Clinic",
+    "name_hi": "प्राथमिक स्वास्थ्य केंद्र (PHC) सेलू",
+    "tier": "PHC",
+    "lat": 20.8380,
+    "lon": 78.7075,
+    "phone": "+91-7152-220303",
+    "opd_hours": "08:30 AM - 05:00 PM",
+    "duty_doctor": "Dr. Meena Deshpande (MO)",
+    "capabilities": ["OPD", "LAB_CBC", "TB_DMC", "ANTENATAL"],
+    "ambulance_base": false
+  },
+  {
+    "facility_id": "CHC_HINGANGHAT",
+    "name": "CHC Hinganghat Community Health Centre (FRU)",
+    "name_hi": "सामुदायिक स्वास्थ्य केंद्र (CHC) हिंगणघाट",
+    "tier": "CHC",
+    "lat": 20.7610,
+    "lon": 78.7320,
+    "phone": "+91-7153-244108",
+    "opd_hours": "24x7 Emergency & FRU",
+    "duty_doctor": "Dr. Amitabh Verma (Emergency MO)",
+    "capabilities": ["OPD", "EMERGENCY_24X7", "ASV", "CEmOC_DELIVERY", "OXYGEN", "LAB_CBC"],
+    "ambulance_base": true
+  },
+  {
+    "facility_id": "DH_WARDHA",
+    "name": "District Civil Hospital & SNCU",
+    "name_hi": "जिला सिविल अस्पताल एवं SNCU",
+    "tier": "DISTRICT_HOSPITAL",
+    "lat": 20.7453,
+    "lon": 78.6022,
+    "phone": "+91-7152-240108",
+    "opd_hours": "24x7 Trauma, ICU, SNCU & Stroke Unit",
+    "duty_doctor": "Dr. Priya Nair (Duty Casualty MO)",
+    "capabilities": ["OPD", "EMERGENCY_24X7", "ASV", "SNCU", "CEmOC_DELIVERY", "CT_STROKE", "CARDIAC_ICU", "BLOOD_BANK"],
+    "ambulance_base": true
+  }
+]

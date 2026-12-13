@@ -1,0 +1,15 @@
+{
+  "sources": [
+    "sweatSmile/medical-symptom-triage",
+    "gretelai/symptom_to_diagnosis"
+  ],
+  "web_train_count": 1965,
+  "web_val_count": 278,
+  "web_eval_count": 212,
+  "triage_distribution_web_train": {
+    "EMERGENCY": 249,
+    "URGENT": 631,
+    "ROUTINE": 939,
+    "SELF_CARE": 146
+  }
+}

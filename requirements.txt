@@ -1,0 +1,24 @@
+# Core data & benchmark dependencies (lightweight local environment)
+numpy>=1.26.0
+pandas>=2.2.0
+scikit-learn>=1.4.0
+matplotlib>=3.8.0
+seaborn>=0.13.0
+pydantic>=2.6.0
+pytest>=8.0.0
+
+# Demo & Dashboard
+streamlit>=1.35.0
+plotly>=5.20.0
+
+# Optional: Local GGUF inference (install if running GGUF on CPU/GPU locally)
+# llama-cpp-python>=0.2.85
+
+# Fine-tuning dependencies (used in Colab/Kaggle T4 GPU environment)
+# torch>=2.3.0
+# transformers>=4.44.0
+# peft>=0.12.0
+# trl>=0.9.6
+# bitsandbytes>=0.43.1
+# datasets>=2.20.0
+# accelerate>=0.33.0

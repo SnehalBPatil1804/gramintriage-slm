@@ -1,0 +1,27 @@
+# Large GGUF model weights & downloaded native binaries (reproducible via notebooks/ & scripts)
+artifacts/gguf/*.gguf
+artifacts/qwen2.5-1.5b-triage-fp16/
+tools/
+*.gguf
+*.bin
+
+# Cloned third_party llama.cpp & Android build outputs (re-clone via android/setup_llama_cpp.ps1)
+android/app/src/main/cpp/third_party/llama.cpp/
+android/.gradle/
+android/build/
+android/app/.cxx/
+android/app/build/
+android/local.properties
+*.apk
+*.aab
+
+# Runtime SQLite clinic state & Python caches
+data/local_clinic.db
+*.zip
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.streamlit/secrets.toml
+.env
+*.log

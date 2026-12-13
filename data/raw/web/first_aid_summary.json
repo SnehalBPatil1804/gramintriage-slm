@@ -1,0 +1,8 @@
+{
+  "hf_firstaid_qa_rows": 5550,
+  "kaggle_first_aid_rows": 345,
+  "dedup_total": 5803,
+  "first_aid_train": 5339,
+  "first_aid_val": 464,
+  "fts_db": "C:\\Users\\Snehal\\.gemini\\antigravity\\scratch\\rural-triage-slm\\data\\first_aid_kb.db"
+}

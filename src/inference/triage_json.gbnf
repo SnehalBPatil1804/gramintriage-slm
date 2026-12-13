@@ -1,0 +1,12 @@
+root ::= "{" ws "\"triage_level\"" ws ":" ws triage-level "," ws "\"red_flags_detected\"" ws ":" ws str-array "," ws "\"clinical_reasoning\"" ws ":" ws string "," ws "\"recommended_actions_en\"" ws ":" ws str-array "," ws "\"recommended_actions_hi\"" ws ":" ws str-array "," ws "\"follow_up_questions\"" ws ":" ws str-array ws "}"
+
+triage-level ::= "\"EMERGENCY\"" | "\"URGENT\"" | "\"ROUTINE\"" | "\"SELF_CARE\""
+
+str-array ::= "[" ws (string ("," ws string)*)? ws "]"
+
+string ::= "\"" (
+  [^"\\\x7F\x00-\x1F] |
+  "\\" (["\\/bfnrt] | "u" [0-9a-fA-F] [0-9a-fA-F] [0-9a-fA-F] [0-9a-fA-F])
+)* "\""
+
+ws ::= [ \t\n\r]*

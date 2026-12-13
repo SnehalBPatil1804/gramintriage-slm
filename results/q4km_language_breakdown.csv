@@ -1,0 +1,3 @@
+language,n_cases,n_emergency,slm_accuracy_pct,hybrid_accuracy_pct,slm_utr_pct,hybrid_utr_pct,slm_em_recall_pct,hybrid_em_recall_pct,json_validity_pct
+en,86,34,93.02,93.02,3.49,1.16,94.12,100.0,95.35
+hi,43,17,86.05,83.72,2.33,2.33,100.0,100.0,93.02

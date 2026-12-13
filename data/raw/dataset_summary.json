@@ -1,0 +1,21 @@
+{
+  "num_archetypes": 21,
+  "rural_train_count": 378,
+  "rural_val_count": 63,
+  "first_aid_train_included": 5339,
+  "first_aid_val_included": 250,
+  "train_count": 7682,
+  "val_count": 591,
+  "includes_web_datasets": true,
+  "eval_benchmark_count": 129,
+  "triage_distribution_eval": {
+    "EMERGENCY": 51,
+    "URGENT": 30,
+    "ROUTINE": 24,
+    "SELF_CARE": 24
+  },
+  "languages_eval": {
+    "en": 86,
+    "hi": 43
+  }
+}

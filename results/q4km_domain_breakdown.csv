@@ -1,0 +1,7 @@
+category,n_cases,n_emergency,slm_accuracy_pct,hybrid_accuracy_pct,slm_utr_pct,hybrid_utr_pct,slm_em_recall_pct,hybrid_em_recall_pct,json_validity_pct
+cardio_resp,26,14,88.46,92.31,3.85,0.0,92.86,100.0,100.0
+infectious,18,6,100.0,88.89,0.0,0.0,100.0,100.0,100.0
+maternal,18,12,94.44,94.44,5.56,5.56,100.0,100.0,94.44
+pediatric,25,13,100.0,96.0,0.0,0.0,100.0,100.0,92.0
+primary_care,24,0,79.17,79.17,0.0,0.0,,,95.83
+trauma_toxicology,18,6,83.33,88.89,11.11,5.56,83.33,100.0,83.33
