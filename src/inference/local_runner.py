@@ -21,6 +21,7 @@ from typing import Any
 
 from src.safety.first_aid import get_first_aid_cards
 from src.safety.guardrails import apply_safety_guardrail, evaluate_deterministic_rules
+from src.safety.input_checks import classify_non_clinical_input
 from src.schema import (
     FIRST_AID_SYSTEM_PROMPT,
     PatientVitals,
@@ -92,6 +93,54 @@ class LocalTriageEngine:
     def predict(self, req: TriageRequest, enable_guardrail: bool = True) -> tuple[TriageResponse, dict[str, Any]]:
         """Run triage prediction and return (TriageResponse, metadata)."""
         t0 = time.perf_counter()
+        non_clinical = classify_non_clinical_input(req.symptoms, req.vitals)
+        if non_clinical == "wellness":
+            resp = TriageResponse(
+                triage_level=TriageLevel.SELF_CARE,
+                red_flags_detected=[],
+                clinical_reasoning="Patient reports feeling well and entered vital signs are within normal resting limits.",
+                recommended_actions_en=[
+                    "No medical intervention or PHC booking needed right now.",
+                    "Enter specific symptoms and re-run triage if any discomfort develops later.",
+                ],
+                recommended_actions_hi=[
+                    "मरीज सामान्य महसूस कर रहा है और वाइटल्स सामान्य हैं। अभी अस्पताल जाने की आवश्यकता नहीं है।",
+                    "यदि बाद में कोई लक्षण दिखे तो दर्ज करके पुनः जांच करें।",
+                ],
+                follow_up_questions=[],
+                raw_slm_level=TriageLevel.SELF_CARE.value,
+                json_valid=True,
+                latency_ms=round((time.perf_counter() - t0) * 1000.0, 2),
+            )
+            return resp, {
+                "backend": "clinical_input_check",
+                "non_clinical_kind": "wellness",
+                "gguf_path": str(self.gguf_path) if self.gguf_path else None,
+                "raw_output": "",
+            }
+        if non_clinical == "greeting":
+            resp = TriageResponse(
+                triage_level=TriageLevel.SELF_CARE,
+                red_flags_detected=[],
+                clinical_reasoning="Conversational greeting or non-clinical text entered without patient symptoms.",
+                recommended_actions_en=[
+                    "Please enter actual patient symptoms (e.g., fever, cough, chest pain, snakebite) before running triage.",
+                ],
+                recommended_actions_hi=[
+                    "कृपया ट्रायज चलाने से पहले वास्तविक लक्षण लिखें (जैसे: बुखार, खांसी, सीने में दर्द, सांप का काटना)।",
+                ],
+                follow_up_questions=[],
+                raw_slm_level=TriageLevel.SELF_CARE.value,
+                json_valid=True,
+                latency_ms=round((time.perf_counter() - t0) * 1000.0, 2),
+            )
+            return resp, {
+                "backend": "clinical_input_check",
+                "non_clinical_kind": "greeting",
+                "gguf_path": str(self.gguf_path) if self.gguf_path else None,
+                "raw_output": "",
+            }
+
         raw_output = ""
 
         if self.backend == "llama_cpp_python":
@@ -259,8 +308,14 @@ FIRST_AID_STOPWORDS = {
     "karu", "kare", "karen", "karna", "kya", "madad", "batao", "bataye", "bataiye",
     "hai", "hain", "tha", "thi", "gaya", "gayi", "gaye", "liye", "aur", "par", "nahi",
     "koi", "agar", "jab", "toh", "abhi", "bahut", "lag", "hua", "hui", "raha", "rahi",
+    "being", "been", "fine", "well", "good", "bad", "okay", "ok", "hello", "hey", "namaste",
+    "thanks", "thank", "morning", "evening", "afternoon", "night", "doing", "going", "tell",
+    "something", "anything", "nothing", "everything", "there", "here", "just", "very", "much",
+    "more", "most", "some", "any", "only", "know", "want", "need", "used", "using",
+    "mild", "minor", "slight", "little", "normal", "healthy", "right", "now", "today", "yesterday",
+    "theek", "thik", "accha", "achha", "badhiya", "sab", "haal", "chaal", "hum", "aap", "tum", "kaisa", "kaisi",
     "last", "two", "one", "three", "four", "five", "day", "days", "week", "weeks",
-    "since", "got", "feel", "feeling", "please", "sir", "doctor",
+    "since", "got", "feel", "feeling", "please", "sir", "doctor", "नमस्ते", "ठीक", "अच्छा",
 }
 
 HINGLISH_CLINICAL_MAP: dict[str, str] = {
@@ -526,6 +581,30 @@ def answer_first_aid_question(
 ) -> dict[str, Any]:
     """Answer any stage First-Aid question via Instant FTS5 KB (~20ms) or RAG-grounded GGUF SLM."""
     t0 = time.perf_counter()
+    non_clinical = classify_non_clinical_input(question, vitals=None)
+    if non_clinical == "wellness":
+        return {
+            "answer": (
+                "अच्छा लगा कि मरीज ठीक महसूस कर रहा है! यदि बाद में कोई चोट, बुखार या लक्षण दिखे तो यहाँ लिखें।"
+                if is_hindi
+                else "Glad to hear the patient is feeling fine! If any injury, fever, or symptom occurs later, describe it here for instant First-Aid steps."
+            ),
+            "backend": "offline_wellness_response",
+            "references": [],
+            "latency_ms": round((time.perf_counter() - t0) * 1000.0, 2),
+        }
+    if non_clinical == "greeting" and not (patient_context and "inko" in question.lower()):
+        return {
+            "answer": (
+                "नमस्ते! मैं GraminTriage-SLM हूँ। कृपया चोट, लक्षण या आपात स्थिति पूछें (जैसे: जलना, सांप काटना, खांसी, बुखार, खून बहना)।"
+                if is_hindi
+                else "Hello! I am GraminTriage-SLM, your offline rural health assistant. Ask any First-Aid or injury question (e.g., burn, snakebite, bleeding, cough, fever)."
+            ),
+            "backend": "offline_greeting_response",
+            "references": [],
+            "latency_ms": round((time.perf_counter() - t0) * 1000.0, 2),
+        }
+
     terms, is_hi_hinglish = _extract_clinical_terms(question)
 
     # Enrich prompt / search query with active patient triage context when available
@@ -541,6 +620,14 @@ def answer_first_aid_question(
     search_q = question if terms else (patient_context["req"].symptoms if patient_context else question)
     kb_refs = search_first_aid_kb(search_q, limit=3)
     rag_grounding = "\n".join(f"- {r['question']}: {r['answer']}" for r in kb_refs)
+
+    ctx_is_clinical = True
+    if patient_context and "req" in patient_context:
+        ctx_is_clinical = classify_non_clinical_input(patient_context["req"].symptoms, patient_context["req"].vitals) is None
+
+    # Never invoke slow GGUF generation if there are no clinical terms AND no active clinical patient context
+    if not terms and not (patient_context and ctx_is_clinical):
+        use_rag_slm = False
 
     # Instant KB / Context mode (or when user toggles off slow CPU SLM generation)
     if not use_rag_slm or not gguf_path:

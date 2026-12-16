@@ -13,14 +13,66 @@ data class FirstAidKbEntry(
 
 object FirstAidKbHelper {
     private val STOPWORDS = setOf(
-        "the", "and", "for", "with", "what", "when", "how", "why", "who", "should", "could",
+        "the", "and", "for", "with", "what", "when", "how", "why", "who", "where", "should", "could",
         "would", "can", "you", "your", "help", "first", "aid", "treat", "treatment", "care",
-        "person", "patient", "someone", "anyone", "they", "them", "this", "that", "have",
-        "main", "symptoms", "do", "not", "does", "mein", "me", "inko", "isko", "unko", "kaise",
-        "karu", "kare", "karna", "kya", "madad", "batao", "hai", "hain", "gaya", "liye", "aur",
-        "bahut", "lag", "hua", "hui", "raha", "rahi", "par", "koi", "last", "two", "one",
-        "three", "four", "five", "day", "days", "week", "weeks", "since", "got", "feel", "feeling"
+        "person", "patient", "someone", "anyone", "they", "them", "this", "that", "have", "has", "had",
+        "main", "symptoms", "symptom", "do", "not", "does", "did", "are", "was", "were", "being", "been",
+        "fine", "well", "good", "bad", "okay", "ok", "alright", "hello", "hey", "namaste", "namaskar",
+        "thanks", "thank", "welcome", "morning", "evening", "afternoon", "night", "doing", "going", "tell",
+        "something", "anything", "nothing", "everything", "there", "here", "just", "very", "much",
+        "more", "most", "some", "any", "only", "about", "know", "want", "need", "used", "using",
+        "mild", "minor", "slight", "little", "normal", "healthy", "right", "now", "today", "yesterday",
+        "wrong", "problem", "issue", "checking", "testing", "test",
+        "mein", "me", "inko", "isko", "unko", "kaise", "karu", "kare", "karna", "kya", "madad",
+        "batao", "hai", "hain", "tha", "thi", "gaya", "liye", "aur", "bahut", "lag", "hua", "hui",
+        "raha", "rahi", "par", "koi", "nahi", "theek", "thik", "accha", "achha", "badhiya", "sab",
+        "haal", "chaal", "hum", "aap", "tum", "kaisa", "kaisi", "hoon", "hu", "नमस्ते", "ठीक", "अच्छा",
+        "last", "two", "one", "three", "four", "five", "day", "days", "week", "weeks", "since",
+        "got", "feel", "feeling", "please", "sir", "doctor"
     )
+
+    private val NON_CLINICAL_WORDS = STOPWORDS + setOf(
+        "i", "hi", "am", "is", "be", "for", "me", "my", "but", "all", "no", "none", "who", "mai"
+    )
+
+    private val WELLNESS_PHRASES = listOf(
+        "i am fine", "i'm fine", "im fine", "am fine", "feeling fine", "feeling good",
+        "feeling well", "doing fine", "doing well", "doing good", "all good", "all well",
+        "i am ok", "i'm ok", "i am okay", "i'm okay", "nothing wrong", "no problem",
+        "no symptoms", "no complaints", "healthy", "sab theek", "sab thik", "main theek",
+        "mai theek", "सब ठीक", "मैं ठीक", "कोई समस्या नहीं", "कोई दिक्कत नहीं"
+    )
+
+    private val GREETING_PHRASES = listOf(
+        "how are you", "how r u", "how do you do", "who are you", "what can you do",
+        "good morning", "good afternoon", "good evening", "good night",
+        "hello", "hi", "hey", "namaste", "namaskar", "thank you", "thanks", "नमस्ते"
+    )
+
+    fun hasAbnormalVitals(vitals: PatientVitals?): Boolean {
+        if (vitals == null) return false
+        vitals.tempC?.let { if (it < 35.8 || it >= 37.8) return true }
+        vitals.spo2?.let { if (it <= 93) return true }
+        vitals.heartRate?.let { if (it > 110 || it < 50) return true }
+        vitals.respRate?.let { if (it > 24 || it < 12) return true }
+        vitals.systolicBp?.let { if (it < 95 || it >= 140) return true }
+        return false
+    }
+
+    fun classifyNonClinicalInput(text: String, vitals: PatientVitals? = null): String? {
+        val cleaned = Regex("""[^\w\s\u0900-\u097F']+""").replace(text.lowercase(), " ").trim()
+        if (cleaned.isEmpty()) return "greeting"
+        if (hasAbnormalVitals(vitals)) return null
+
+        val tokens = Regex("""[\w\u0900-\u097F']+""").findAll(cleaned).map { it.value.trim('\'') }.toList()
+        if (tokens.isEmpty()) return "greeting"
+        if (!tokens.all { it in NON_CLINICAL_WORDS }) return null
+
+        val joined = tokens.joinToString(" ")
+        if (WELLNESS_PHRASES.any { it in joined }) return "wellness"
+        if (GREETING_PHRASES.any { it in joined } || tokens.size <= 4) return "greeting"
+        return "greeting"
+    }
 
     private val HINGLISH_MAP = mapOf(
         "saanp" to listOf("snakebite", "snake", "venom"),

@@ -251,33 +251,36 @@ with tab1:
                 )
                 engine = LocalTriageEngine(gguf_path=model_path, use_grammar=use_grammar)
                 resp, meta = engine.predict(req, enable_guardrail=enable_guardrail)
-                if enable_guardrail:
+                if enable_guardrail and meta.get("backend") != "clinical_input_check":
                     resp = store.check_longitudinal_escalation(patient_id, req, resp)
-                visit_id = store.record_visit(patient_id, patient_name, village_label.split(" (")[0], req, resp)
-                gov_rec = sync_client.record_and_sync_gov_log(
-                    asha_worker_id=asha_worker_id,
-                    patient_id=patient_id,
-                    patient_name=patient_name,
-                    village=village_label.split(" (")[0],
-                    triage_level=resp.triage_level.value,
-                    activity_type="SLM_TRIAGE_ENCOUNTER",
-                    visit_id=visit_id,
-                    patient_lat=v_lat,
-                    patient_lon=v_lon,
-                    try_sync=True,
-                )
+                visit_id = None
+                gov_rec = None
                 followup_rec = None
-                if resp.triage_level in (TriageLevel.SELF_CARE, TriageLevel.ROUTINE):
-                    hrs = 48 if resp.triage_level == TriageLevel.SELF_CARE else 72
-                    followup_rec = store.schedule_followup(
+                if meta.get("backend") != "clinical_input_check":
+                    visit_id = store.record_visit(patient_id, patient_name, village_label.split(" (")[0], req, resp)
+                    gov_rec = sync_client.record_and_sync_gov_log(
+                        asha_worker_id=asha_worker_id,
                         patient_id=patient_id,
                         patient_name=patient_name,
                         village=village_label.split(" (")[0],
                         triage_level=resp.triage_level.value,
-                        due_in_hours=hrs,
+                        activity_type="SLM_TRIAGE_ENCOUNTER",
                         visit_id=visit_id,
-                        notes=symptoms[:120],
+                        patient_lat=v_lat,
+                        patient_lon=v_lon,
+                        try_sync=True,
                     )
+                    if resp.triage_level in (TriageLevel.SELF_CARE, TriageLevel.ROUTINE):
+                        hrs = 48 if resp.triage_level == TriageLevel.SELF_CARE else 72
+                        followup_rec = store.schedule_followup(
+                            patient_id=patient_id,
+                            patient_name=patient_name,
+                            village=village_label.split(" (")[0],
+                            triage_level=resp.triage_level.value,
+                            due_in_hours=hrs,
+                            visit_id=visit_id,
+                            notes=symptoms[:120],
+                        )
 
                 st.session_state["last_triage"] = {
                     "visit_id": visit_id,
@@ -299,11 +302,22 @@ with tab1:
             resp: TriageResponse = last["resp"]
             meta = last["meta"]
             color = resp.triage_level.color_hex
+            is_input_check = meta.get("backend") == "clinical_input_check"
+            banner_title = (
+                "NO SYMPTOMS / HEALTHY CHECK-IN — सामान्य स्थिति"
+                if meta.get("non_clinical_kind") == "wellness"
+                else ("ENTER PATIENT SYMPTOMS — कृपया लक्षण दर्ज करें" if is_input_check else f"{resp.triage_level.value} — {resp.triage_level.label_hi}")
+            )
+            banner_sub = (
+                "Normal vitals & healthy status • No clinic visit required"
+                if meta.get("non_clinical_kind") == "wellness"
+                else ("No patient symptoms detected" if is_input_check else resp.triage_level.urgency_window)
+            )
             st.markdown(
                 f"""
                 <div style="border-left: 8px solid {color}; background-color: {color}15; padding: 14px; border-radius: 8px;">
-                    <h2 style="margin:0; color:{color};">{resp.triage_level.value} — {resp.triage_level.label_hi}</h2>
-                    <p style="margin:4px 0 0 0;"><strong>Urgency:</strong> {resp.triage_level.urgency_window}</p>
+                    <h2 style="margin:0; color:{color};">{banner_title}</h2>
+                    <p style="margin:4px 0 0 0;"><strong>Urgency:</strong> {banner_sub}</p>
                 </div>
                 """,
                 unsafe_allow_html=True,
@@ -321,23 +335,24 @@ with tab1:
             for act in (resp.recommended_actions_hi if is_hi else resp.recommended_actions_en):
                 st.markdown(f"- {act}")
 
-            # Automatic Case-Driven First-Aid Plan (no manual question needed)
-            fa_plan = generate_auto_first_aid_plan(req, resp)
-            st.markdown("---")
-            st.markdown("**🩹 Automatic Case-Specific First-Aid Plan (Based on Entered Vitals & Symptoms):**")
-            for alert in (fa_plan["vital_alerts_hi"] if is_hi else fa_plan["vital_alerts_en"]):
-                st.warning(f"⚡ {alert}")
-            for card in fa_plan["cards"]:
-                with st.expander(card.title_hi if is_hi else card.title_en, expanded=(resp.triage_level == TriageLevel.EMERGENCY)):
-                    for step in (card.steps_hi if is_hi else card.steps_en):
-                        st.markdown(f"✅ {step}")
-                    for warn in (card.do_not_hi if is_hi else card.do_not_en):
-                        st.markdown(f"⛔ {warn}")
-            if fa_plan["kb_guidance"]:
-                with st.expander("📖 Additional Pre-Hospital First-Aid Steps (Matched Automatically from 5,803-Entry KB)", expanded=False):
-                    for kb in fa_plan["kb_guidance"]:
-                        st.markdown(f"**{kb['question']}** ({kb['source']})")
-                        st.write(kb["answer"])
+            if not is_input_check:
+                # Automatic Case-Driven First-Aid Plan (no manual question needed)
+                fa_plan = generate_auto_first_aid_plan(req, resp)
+                st.markdown("---")
+                st.markdown("**🩹 Automatic Case-Specific First-Aid Plan (Based on Entered Vitals & Symptoms):**")
+                for alert in (fa_plan["vital_alerts_hi"] if is_hi else fa_plan["vital_alerts_en"]):
+                    st.warning(f"⚡ {alert}")
+                for card in fa_plan["cards"]:
+                    with st.expander(card.title_hi if is_hi else card.title_en, expanded=(resp.triage_level == TriageLevel.EMERGENCY)):
+                        for step in (card.steps_hi if is_hi else card.steps_en):
+                            st.markdown(f"✅ {step}")
+                        for warn in (card.do_not_hi if is_hi else card.do_not_en):
+                            st.markdown(f"⛔ {warn}")
+                if fa_plan["kb_guidance"]:
+                    with st.expander("📖 Additional Pre-Hospital First-Aid Steps (Matched Automatically from 5,803-Entry KB)", expanded=False):
+                        for kb in fa_plan["kb_guidance"]:
+                            st.markdown(f"**{kb['question']}** ({kb['source']})")
+                            st.write(kb["answer"])
 
             # Nearest Recommended Facilities Preview
             recs = recommend_facilities(last["lat"], last["lon"], resp.triage_level, resp.guardrail_rules, limit=3)

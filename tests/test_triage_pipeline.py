@@ -296,6 +296,33 @@ class TestTriagePipeline(unittest.TestCase):
             self.assertEqual(synced["status"], "SYNCED_NHM")
             self.assertEqual(synced["gov_receipt_id"], "NHM-REC-TEST001")
 
+    def test_non_clinical_greeting_and_wellness_guards(self) -> None:
+        # Greetings & wellness in Ask First-Aid must respond instantly with zero random KB hits
+        how_res = answer_first_aid_question("how are you?", use_rag_slm=True)
+        self.assertEqual(how_res["backend"], "offline_greeting_response")
+        self.assertEqual(how_res["references"], [])
+
+        fine_fa = answer_first_aid_question("I am fine", use_rag_slm=True)
+        self.assertEqual(fine_fa["backend"], "offline_wellness_response")
+        self.assertEqual(fine_fa["references"], [])
+
+        # KB search must not match conversational words like "fine" or "are"
+        self.assertEqual(search_first_aid_kb("I am fine"), [])
+        self.assertEqual(search_first_aid_kb("how are you?"), [])
+
+        # Healthy "I am fine" with normal vitals short-circuits safely in Triage
+        engine = LocalTriageEngine(gguf_path=None)
+        norm_req = TriageRequest(age_years=25, sex="Female", symptoms="I am fine", vitals=PatientVitals(temp_c=37.0, spo2=98))
+        resp_norm, meta_norm = engine.predict(norm_req, enable_guardrail=True)
+        self.assertEqual(meta_norm["backend"], "clinical_input_check")
+        self.assertEqual(meta_norm["non_clinical_kind"], "wellness")
+
+        # Critical vitals ("silent hypoxia") must NEVER be skipped even if patient says "I am fine"
+        hyp_req = TriageRequest(age_years=60, sex="Male", symptoms="I am fine", vitals=PatientVitals(temp_c=37.0, spo2=86))
+        resp_hyp, meta_hyp = engine.predict(hyp_req, enable_guardrail=True)
+        self.assertNotEqual(meta_hyp["backend"], "clinical_input_check")
+        self.assertEqual(resp_hyp.triage_level, TriageLevel.EMERGENCY)
+
 
 if __name__ == "__main__":
     unittest.main()

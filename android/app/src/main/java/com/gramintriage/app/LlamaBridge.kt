@@ -105,6 +105,46 @@ object LlamaBridge {
 
     fun assessPatient(req: TriageRequest, enableGuardrail: Boolean = true, grammarText: String = ""): TriageResult {
         val start = System.currentTimeMillis()
+        when (FirstAidKbHelper.classifyNonClinicalInput(req.symptoms, req.vitals)) {
+            "wellness" -> {
+                return TriageResult(
+                    triageLevel = TriageLevel.SELF_CARE,
+                    redFlagsDetected = emptyList(),
+                    clinicalReasoning = "Patient reports feeling well and entered vital signs are within normal limits.",
+                    actionsEn = listOf(
+                        "No medical intervention or hospital visit needed right now.",
+                        "Enter actual symptoms and re-run triage if discomfort develops later."
+                    ),
+                    actionsHi = listOf(
+                        "मरीज सामान्य महसूस कर रहा है और वाइटल्स सामान्य हैं। अभी अस्पताल जाने की आवश्यकता नहीं है।",
+                        "यदि बाद में कोई लक्षण दिखे तो दर्ज करके पुनः जांच करें।"
+                    ),
+                    followUpQuestions = emptyList(),
+                    guardrailTriggered = false,
+                    guardrailRules = emptyList(),
+                    engineMode = "Clinical Input Check",
+                    latencyMs = (System.currentTimeMillis() - start).coerceAtLeast(1L)
+                )
+            }
+            "greeting" -> {
+                return TriageResult(
+                    triageLevel = TriageLevel.SELF_CARE,
+                    redFlagsDetected = emptyList(),
+                    clinicalReasoning = "Conversational greeting entered without clinical symptoms.",
+                    actionsEn = listOf(
+                        "Please enter actual patient symptoms (e.g., fever, cough, chest pain, snakebite) before running Offline Triage."
+                    ),
+                    actionsHi = listOf(
+                        "कृपया ऑफलाइन ट्रायज से पहले वास्तविक लक्षण लिखें (जैसे: बुखार, खांसी, सीने में दर्द, सांप का काटना)।"
+                    ),
+                    followUpQuestions = emptyList(),
+                    guardrailTriggered = false,
+                    guardrailRules = emptyList(),
+                    engineMode = "Clinical Input Prompt",
+                    latencyMs = (System.currentTimeMillis() - start).coerceAtLeast(1L)
+                )
+            }
+        }
         val rawResult = if (modelLoaded && isLlamaCppReady()) {
             val rawText = nativeInfer(formatChatMlPrompt(req), grammarText, 320)
             parseSlmJson(rawText, System.currentTimeMillis() - start)
@@ -127,16 +167,36 @@ object LlamaBridge {
         useRagSlm: Boolean = true
     ): FirstAidQaResult {
         val start = System.currentTimeMillis()
+        val nonClinical = FirstAidKbHelper.classifyNonClinicalInput(question, null)
+        if (nonClinical == "wellness") {
+            val msg = if (isHindi) {
+                "अच्छा लगा कि मरीज ठीक महसूस कर रहा है! यदि बाद में कोई चोट, बुखार या लक्षण दिखे तो यहाँ लिखें।"
+            } else {
+                "Glad to hear the patient is feeling fine! If any injury, fever, or symptom occurs later, describe it here for instant First-Aid steps."
+            }
+            return FirstAidQaResult(msg, "Offline Health Check", emptyList(), (System.currentTimeMillis() - start).coerceAtLeast(1L))
+        }
+        if (nonClinical == "greeting" && !(activeReq != null && "inko" in question.lowercase())) {
+            val msg = if (isHindi) {
+                "नमस्ते! मैं GraminTriage-SLM हूँ। कृपया चोट, लक्षण या आपात स्थिति पूछें (जैसे: जलना, सांप काटना, खांसी, बुखार, खून बहना)।"
+            } else {
+                "Hello! I am GraminTriage-SLM, your offline health assistant. Ask any First-Aid or injury question (e.g., burn, snakebite, bleeding, cough, fever)."
+            }
+            return FirstAidQaResult(msg, "Offline Assistant", emptyList(), (System.currentTimeMillis() - start).coerceAtLeast(1L))
+        }
+
         val terms = FirstAidKbHelper.extractClinicalTerms(question)
         val primaries = FirstAidKbHelper.extractPrimaryConcepts(question)
-        val searchQ = if (terms.isNotEmpty()) question else (activeReq?.symptoms ?: question)
-        val refs = FirstAidKbHelper.search(context, searchQ, limit = 3)
+        val activeIsClinical = activeReq != null && FirstAidKbHelper.classifyNonClinicalInput(activeReq.symptoms, activeReq.vitals) == null
+        val canUseRag = useRagSlm && modelLoaded && isLlamaCppReady() && (terms.isNotEmpty() || (activeIsClinical && activeRes != null))
+        val searchQ = if (terms.isNotEmpty()) question else (if (activeIsClinical) activeReq?.symptoms ?: question else "")
+        val refs = if (searchQ.isNotBlank()) FirstAidKbHelper.search(context, searchQ, limit = 3) else emptyList()
 
-        val ctxText = if (terms.isEmpty() && activeReq != null && activeRes != null) {
+        val ctxText = if (terms.isEmpty() && activeIsClinical && activeReq != null && activeRes != null) {
             "Active Patient: Symptoms=${activeReq.symptoms}; RedFlags=${activeRes.redFlagsDetected.joinToString(", ")}."
         } else ""
 
-        if (useRagSlm && modelLoaded && isLlamaCppReady()) {
+        if (canUseRag) {
             val sysMsg = "You are a Rural First-Aid Guide in India. Respond ONLY in clear English (never Chinese). Summarize the Reference Protocol below into 4 accurate, practical numbered care steps strictly matching the patient's problem. Do NOT invent unrelated procedures like CPR unless the patient is unconscious or not breathing."
             val ragText = refs.take(2).joinToString("\n") { "- ${it.question}: ${it.answer.take(280)}" }
             val parts = mutableListOf<String>()
@@ -153,7 +213,7 @@ object LlamaBridge {
             }
         }
 
-        if (terms.isEmpty() && activeReq != null && activeRes != null) {
+        if (terms.isEmpty() && activeIsClinical && activeReq != null && activeRes != null) {
             val plan = FirstAidGuides.buildAutoPlan(activeReq, activeRes)
             val text = if (plan.cards.isNotEmpty()) {
                 val c = plan.cards.first()

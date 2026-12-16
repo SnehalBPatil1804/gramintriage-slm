@@ -493,21 +493,24 @@ fun GraminTriageScreen() {
                             val res = withContext(Dispatchers.Default) {
                                 val grammar = LlamaBridge.loadGrammarAsset(context)
                                 val baseRes = LlamaBridge.assessPatient(req, enableGuardrail, grammar)
-                                val finalRes = if (enableGuardrail) db.checkLongitudinalEscalation(patientId, req, baseRes) else baseRes
-                                db.saveVisit(patientId, patientName, villageName, req, finalRes)
-                                val gLog = db.recordGovAshaLog(
-                                    ashaWorkerId, abhaId, patientId, patientName, villageName,
-                                    finalRes.triageLevel.name, "SLM_TRIAGE_ENCOUNTER", patientLat, patientLon
-                                )
-                                ClinicSyncClient.syncGovAshaLog(serverUrl, db, gLog)
-                                if (finalRes.triageLevel == TriageLevel.SELF_CARE || finalRes.triageLevel == TriageLevel.ROUTINE) {
-                                    val hrs = if (finalRes.triageLevel == TriageLevel.SELF_CARE) 48 else 72
-                                    val fup = db.scheduleFollowUp(patientId, patientName, villageName, finalRes.triageLevel.name, hrs, req.symptoms)
-                                    FollowUpScheduler.scheduleReminder(
-                                        context, fup.followupId, fup.patientId, fup.patientName,
-                                        fup.village, fup.triageLevel, hrs, hrs * 3_600_000L
+                                val isInputCheck = baseRes.engineMode == "Clinical Input Check" || baseRes.engineMode == "Clinical Input Prompt"
+                                val finalRes = if (!isInputCheck && enableGuardrail) db.checkLongitudinalEscalation(patientId, req, baseRes) else baseRes
+                                if (!isInputCheck) {
+                                    db.saveVisit(patientId, patientName, villageName, req, finalRes)
+                                    val gLog = db.recordGovAshaLog(
+                                        ashaWorkerId, abhaId, patientId, patientName, villageName,
+                                        finalRes.triageLevel.name, "SLM_TRIAGE_ENCOUNTER", patientLat, patientLon
                                     )
-                                    scheduledFup = fup
+                                    ClinicSyncClient.syncGovAshaLog(serverUrl, db, gLog)
+                                    if (finalRes.triageLevel == TriageLevel.SELF_CARE || finalRes.triageLevel == TriageLevel.ROUTINE) {
+                                        val hrs = if (finalRes.triageLevel == TriageLevel.SELF_CARE) 48 else 72
+                                        val fup = db.scheduleFollowUp(patientId, patientName, villageName, finalRes.triageLevel.name, hrs, req.symptoms)
+                                        FollowUpScheduler.scheduleReminder(
+                                            context, fup.followupId, fup.patientId, fup.patientName,
+                                            fup.village, fup.triageLevel, hrs, hrs * 3_600_000L
+                                        )
+                                        scheduledFup = fup
+                                    }
                                 }
                                 finalRes
                             }
@@ -574,33 +577,36 @@ fun GraminTriageScreen() {
                             }
                         }
                     }
+                    val isInputCheck = res.engineMode == "Clinical Input Check" || res.engineMode == "Clinical Input Prompt"
                     val activeReq = lastRequest ?: TriageRequest(30.0, "Female", false, 1.0, PatientVitals(), symptoms)
-                    FirstAidGuides.buildAutoPlan(activeReq, res).let { plan ->
-                        (if (isHindi) plan.vitalAlertsHi else plan.vitalAlertsEn).forEach { alert ->
-                            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFFEF3C7)), border = BorderStroke(1.dp, Color(0xFFF59E0B))) {
-                                Text("⚡ $alert", modifier = Modifier.padding(10.dp), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                    if (!isInputCheck) {
+                        FirstAidGuides.buildAutoPlan(activeReq, res).let { plan ->
+                            (if (isHindi) plan.vitalAlertsHi else plan.vitalAlertsEn).forEach { alert ->
+                                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFFEF3C7)), border = BorderStroke(1.dp, Color(0xFFF59E0B))) {
+                                    Text("⚡ $alert", modifier = Modifier.padding(10.dp), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                                }
                             }
-                        }
-                        plan.cards.forEach { card ->
-                            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF7ED)), border = BorderStroke(1.dp, Color(0xFFFB923C))) {
-                                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Text(if (isHindi) card.titleHi else card.titleEn, fontWeight = FontWeight.Bold, color = Color(0xFF9A3412))
-                                    (if (isHindi) card.stepsHi else card.stepsEn).forEach { Text("✓ $it", style = MaterialTheme.typography.bodySmall) }
-                                    (if (isHindi) card.doNotHi else card.doNotEn).forEach { Text("⛔ $it", style = MaterialTheme.typography.bodySmall, color = Color(0xFFB91C1C)) }
+                            plan.cards.forEach { card ->
+                                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF7ED)), border = BorderStroke(1.dp, Color(0xFFFB923C))) {
+                                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Text(if (isHindi) card.titleHi else card.titleEn, fontWeight = FontWeight.Bold, color = Color(0xFF9A3412))
+                                        (if (isHindi) card.stepsHi else card.stepsEn).forEach { Text("✓ $it", style = MaterialTheme.typography.bodySmall) }
+                                        (if (isHindi) card.doNotHi else card.doNotEn).forEach { Text("⛔ $it", style = MaterialTheme.typography.bodySmall, color = Color(0xFFB91C1C)) }
+                                    }
                                 }
                             }
                         }
-                    }
-                    val kbEntries = remember(lastRequest, res) {
-                        FirstAidKbHelper.search(context, "${activeReq.symptoms} ${res.redFlagsDetected.joinToString(" ")}", limit = 2)
-                    }
-                    if (kbEntries.isNotEmpty()) {
-                        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFF0FDF4)), border = BorderStroke(1.dp, Color(0xFF22C55E))) {
-                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Text("📖 Offline First-Aid KB (Matched Automatically)", fontWeight = FontWeight.Bold, color = Color(0xFF166534))
-                                kbEntries.forEach { e ->
-                                    Text("• ${e.question}", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
-                                    Text(e.answer, style = MaterialTheme.typography.bodySmall)
+                        val kbEntries = remember(lastRequest, res) {
+                            FirstAidKbHelper.search(context, "${activeReq.symptoms} ${res.redFlagsDetected.joinToString(" ")}", limit = 2)
+                        }
+                        if (kbEntries.isNotEmpty()) {
+                            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFF0FDF4)), border = BorderStroke(1.dp, Color(0xFF22C55E))) {
+                                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text("📖 Offline First-Aid KB (Matched Automatically)", fontWeight = FontWeight.Bold, color = Color(0xFF166534))
+                                    kbEntries.forEach { e ->
+                                        Text("• ${e.question}", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                                        Text(e.answer, style = MaterialTheme.typography.bodySmall)
+                                    }
                                 }
                             }
                         }
@@ -1025,15 +1031,32 @@ fun TriageResultCard(
     onBookCheckup: () -> Unit,
     onOpen108: () -> Unit
 ) {
-    val accent = res.triageLevel.accentColor
+    val isWellnessCheck = res.engineMode == "Clinical Input Check"
+    val isGreetingPrompt = res.engineMode == "Clinical Input Prompt"
+    val isInputCheck = isWellnessCheck || isGreetingPrompt
+    val accent = if (isInputCheck) Color(0xFF0F766E) else res.triageLevel.accentColor
     Card(border = BorderStroke(2.dp, accent), colors = CardDefaults.cardColors(containerColor = accent.copy(alpha = 0.08f)), modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-                Text(if (isHindi) res.triageLevel.titleHi else "${res.triageLevel.titleEn} • ${res.triageLevel.titleHi}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = accent, modifier = Modifier.weight(1f))
+                val heading = when {
+                    isWellnessCheck -> if (isHindi) "सामान्य स्थिति • कोई लक्षण नहीं" else "HEALTHY / NO SYMPTOMS • सामान्य स्थिति"
+                    isGreetingPrompt -> if (isHindi) "लक्षण दर्ज करें" else "ENTER PATIENT SYMPTOMS • लक्षण दर्ज करें"
+                    isHindi -> res.triageLevel.titleHi
+                    else -> "${res.triageLevel.titleEn} • ${res.triageLevel.titleHi}"
+                }
+                Text(heading, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = accent, modifier = Modifier.weight(1f))
                 IconButton(onClick = onSpeak) { Icon(Icons.Default.VolumeUp, contentDescription = "Speak Guidance", tint = accent) }
-                IconButton(onClick = onShowQr) { Icon(Icons.Default.QrCode, contentDescription = "Doctor QR", tint = accent) }
+                if (!isInputCheck) {
+                    IconButton(onClick = onShowQr) { Icon(Icons.Default.QrCode, contentDescription = "Doctor QR", tint = accent) }
+                }
             }
-            Text(if (isHindi) res.triageLevel.windowHi else res.triageLevel.windowEn, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+            val subWindow = when {
+                isWellnessCheck -> if (isHindi) "सामान्य वाइटल्स • अस्पताल विज़िट आवश्यक नहीं" else "Normal vitals & healthy status • No doctor visit required"
+                isGreetingPrompt -> if (isHindi) "कोई लक्षण नहीं मिला" else "No clinical symptoms entered yet"
+                isHindi -> res.triageLevel.windowHi
+                else -> res.triageLevel.windowEn
+            }
+            Text(subWindow, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
             if (res.guardrailTriggered) {
                 AssistChip(onClick = {}, label = { Text("Guardrail Escalated (${res.guardrailRules.joinToString()})") })
             }
@@ -1042,14 +1065,16 @@ fun TriageResultCard(
             }
             (if (isHindi) res.actionsHi else res.actionsEn).forEach { Text("• $it", style = MaterialTheme.typography.bodySmall) }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                if (res.triageLevel == TriageLevel.EMERGENCY) {
-                    Button(onClick = onOpen108, colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDC2626)), modifier = Modifier.weight(1f)) {
-                        Text(if (isHindi) "🚑 108 ट्रैक करें" else "🚑 108 Dispatch")
-                    }
-                } else {
-                    Button(onClick = onBookCheckup, modifier = Modifier.weight(1f)) {
-                        Text(if (isHindi) "🏥 अपॉइंटमेंट बुक करें" else "🏥 Book Hospital")
+            if (!isInputCheck) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    if (res.triageLevel == TriageLevel.EMERGENCY) {
+                        Button(onClick = onOpen108, colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDC2626)), modifier = Modifier.weight(1f)) {
+                            Text(if (isHindi) "🚑 108 ट्रैक करें" else "🚑 108 Dispatch")
+                        }
+                    } else {
+                        Button(onClick = onBookCheckup, modifier = Modifier.weight(1f)) {
+                            Text(if (isHindi) "🏥 अपॉइंटमेंट बुक करें" else "🏥 Book Hospital")
+                        }
                     }
                 }
             }
