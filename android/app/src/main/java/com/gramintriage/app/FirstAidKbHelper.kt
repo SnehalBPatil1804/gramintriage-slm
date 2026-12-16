@@ -23,6 +23,8 @@ object FirstAidKbHelper {
         "something", "anything", "nothing", "everything", "there", "here", "just", "very", "much",
         "more", "most", "some", "any", "only", "about", "know", "want", "need", "used", "using",
         "mild", "minor", "slight", "little", "normal", "healthy", "right", "now", "today", "yesterday",
+        "after", "before", "during", "again", "really", "still", "already",
+        "dinner", "lunch", "breakfast", "meal",
         "wrong", "problem", "issue", "complaints", "checking", "testing", "test",
         "name", "whats", "sup", "bye", "goodbye", "later", "joke", "weather", "made", "built", "created",
         "mein", "me", "inko", "isko", "unko", "kaise", "karu", "kare", "karna", "kya", "kaun", "naam", "madad",
@@ -116,14 +118,30 @@ object FirstAidKbHelper {
         "pair" to listOf("foot", "ankle", "sprain"),
         "haath" to listOf("hand", "arm"),
         "behosh" to listOf("unconscious", "fainting"),
+        "chakkar" to listOf("dizzy", "fainting", "shock"),
         "बेहोश" to listOf("unconscious", "fainting"),
         "daure" to listOf("seizure", "convulsion"),
         "jhatke" to listOf("seizure", "convulsion"),
         "दौरे" to listOf("seizure", "convulsion"),
         "seene" to listOf("chest", "pain", "cardiac"),
+        "chhati" to listOf("chest", "pain", "cardiac"),
         "सीने" to listOf("chest", "pain", "cardiac"),
         "sans" to listOf("breathing", "choking", "airway"),
         "dama" to listOf("asthma", "breathing"),
+        "khansi" to listOf("cough"),
+        "khasi" to listOf("cough"),
+        "खांसी" to listOf("cough"),
+        "sardi" to listOf("cold"),
+        "zukam" to listOf("cold"),
+        "jukham" to listOf("cold"),
+        "जुकाम" to listOf("cold"),
+        "सर्दी" to listOf("cold"),
+        "gala" to listOf("throat", "cough"),
+        "kharab" to listOf("sore", "throat", "cough"),
+        "fanda" to listOf("choking"),
+        "dard" to listOf("pain", "ache"),
+        "sirdard" to listOf("headache"),
+        "सिरदर्द" to listOf("headache"),
         "सांस" to listOf("breathing", "airway"),
         "zahar" to listOf("poisoning", "poison"),
         "zeher" to listOf("poisoning", "poison"),
@@ -164,8 +182,13 @@ object FirstAidKbHelper {
         }.getOrNull()
     }
 
+    private fun stripNegatedPhrases(query: String): String {
+        val noEn = Regex("""\b(?:no|not|without|denies|absent)\s+(?:[\w/-]+\s+){0,2}[\w/-]+""", RegexOption.IGNORE_CASE).replace(query, " ")
+        return Regex("""[\u0900-\u097F]+\s+(?:नहीं|नही)""").replace(noEn, " ")
+    }
+
     fun extractClinicalTerms(query: String): List<String> {
-        val raw = Regex("""[\w\u0900-\u097F]+""").findAll(query.lowercase()).map { it.value }.toList()
+        val raw = Regex("""[\w\u0900-\u097F]+""").findAll(stripNegatedPhrases(query).lowercase()).map { it.value }.toList()
         val out = linkedSetOf<String>()
         for (w in raw) {
             val mapped = HINGLISH_MAP[w]
@@ -179,7 +202,7 @@ object FirstAidKbHelper {
     }
 
     fun extractPrimaryConcepts(query: String): List<String> {
-        val raw = Regex("""[\w\u0900-\u097F]+""").findAll(query.lowercase()).map { it.value }.toList()
+        val raw = Regex("""[\w\u0900-\u097F]+""").findAll(stripNegatedPhrases(query).lowercase()).map { it.value }.toList()
         val out = linkedSetOf<String>()
         for (w in raw) {
             val mapped = HINGLISH_MAP[w]

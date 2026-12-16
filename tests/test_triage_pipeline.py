@@ -334,6 +334,23 @@ class TestTriagePipeline(unittest.TestCase):
         self.assertNotEqual(meta_hyp["backend"], "clinical_input_check")
         self.assertEqual(resp_hyp.triage_level, TriageLevel.EMERGENCY)
 
+        # Hinglish seizures (daure) & preeclampsia detected even if pregnant flag unchecked
+        seiz_req = TriageRequest(age_years=4, sex="Male", symptoms="bachche ko tez bukhar aur daure pad rahe hai")
+        resp_seiz, _ = engine.predict(seiz_req, enable_guardrail=True)
+        self.assertEqual(resp_seiz.triage_level, TriageLevel.EMERGENCY)
+
+        preg_req = TriageRequest(age_years=26, sex="Female", pregnant=False, symptoms="pregnant woman severe headache and blurred vision", vitals=PatientVitals(systolic_bp=162))
+        resp_preg, _ = engine.predict(preg_req, enable_guardrail=True)
+        self.assertEqual(resp_preg.triage_level, TriageLevel.EMERGENCY)
+        self.assertIn("RF_PREGNANCY_PREECLAMPSIA", resp_preg.guardrail_rules)
+
+        # Hinglish cold/cough KB lookup and negation-aware KB stripping
+        khansi_q = search_first_aid_kb("khansi aur gala kharab hai", limit=2)[0]["question"]
+        self.assertTrue("Sore Throat" in khansi_q or "Cough" in khansi_q, msg=khansi_q)
+        self.assertIn("Cold", search_first_aid_kb("sardi zukham ho gaya hai", limit=2)[0]["question"])
+        neg_kb = search_first_aid_kb("no chest pain, mild acidity after dinner", limit=2)
+        self.assertFalse(any("chest" in r["question"].lower() for r in neg_kb))
+
 
 if __name__ == "__main__":
     unittest.main()

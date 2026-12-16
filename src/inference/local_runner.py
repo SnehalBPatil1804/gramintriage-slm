@@ -315,6 +315,8 @@ FIRST_AID_STOPWORDS = {
     "most", "some", "any", "only", "know", "want", "need", "used", "using", "name", "whats",
     "bye", "goodbye", "joke", "weather", "meet", "nice", "take",
     "mild", "minor", "slight", "little", "normal", "healthy", "right", "now", "today", "yesterday",
+    "after", "before", "during", "again", "really", "still", "already", "since", "got", "feel", "feeling",
+    "dinner", "lunch", "breakfast", "meal",
     "theek", "thik", "accha", "achha", "badhiya", "sab", "haal", "chaal", "hum", "aap", "tum", "kaisa", "kaisi",
     "last", "two", "one", "three", "four", "five", "day", "days", "week", "weeks",
     "since", "got", "feel", "feeling", "please", "sir", "doctor", "नमस्ते", "ठीक", "अच्छा",
@@ -405,7 +407,16 @@ HINGLISH_CLINICAL_MAP: dict[str, str] = {
     "loo": "heatstroke heat exhaustion",
     "garmi": "heatstroke heat",
     "लू": "heatstroke heat exhaustion",
-    "gala": "choking throat",
+    "khansi": "cough",
+    "khasi": "cough",
+    "खांसी": "cough",
+    "sardi": "cold",
+    "zukam": "cold",
+    "jukham": "cold",
+    "जुकाम": "cold",
+    "सर्दी": "cold",
+    "gala": "throat cough",
+    "kharab": "sore throat cough",
     "fanda": "choking",
     "aankh": "eye injury chemical splash",
     "आंख": "eye injury",
@@ -426,10 +437,23 @@ HINGLISH_CLINICAL_MAP: dict[str, str] = {
 }
 
 
+def _strip_negated_phrases(query: str) -> str:
+    """Remove negated symptom mentions (e.g., 'no chest pain') before KB lookup."""
+    cleaned = re.sub(
+        r"\b(?:no|not|without|denies|absent)\s+(?:[\w/-]+\s+){0,2}[\w/-]+",
+        " ",
+        query,
+        flags=re.IGNORECASE,
+    )
+    cleaned = re.sub(r"[\u0900-\u097F]+\s+(?:नहीं|नही)", " ", cleaned)
+    return cleaned
+
+
 def _extract_clinical_terms(query: str) -> tuple[list[str], bool]:
     """Return (clinical_english_terms, is_hindi_or_hinglish)."""
-    raw_words = re.findall(r"[\w\u0900-\u097F]+", query.lower())
-    hinglish_markers = {"inko", "isko", "unko", "kaise", "karu", "kare", "madad", "batao", "kya", "saanp", "khoon", "bukhar", "dard", "moch", "sujan", "pair"}
+    stripped = _strip_negated_phrases(query)
+    raw_words = re.findall(r"[\w\u0900-\u097F]+", stripped.lower())
+    hinglish_markers = {"inko", "isko", "unko", "kaise", "karu", "kare", "madad", "batao", "kya", "saanp", "khoon", "bukhar", "dard", "moch", "sujan", "pair", "khansi", "sardi", "zukam", "jukham", "chakkar"}
     is_hi_or_hinglish = any(
         any("\u0900" <= ch <= "\u097F" for ch in w) or w in hinglish_markers
         for w in raw_words
@@ -454,7 +478,7 @@ def _extract_clinical_terms(query: str) -> tuple[list[str], bool]:
 
 def _extract_primary_concepts(query: str) -> list[str]:
     """Return at most 1 primary English keyword per clinical concept for precise FTS ranking."""
-    raw_words = re.findall(r"[\w\u0900-\u097F]+", query.lower())
+    raw_words = re.findall(r"[\w\u0900-\u097F]+", _strip_negated_phrases(query).lower())
     concepts: list[str] = []
     for w in raw_words:
         if w in HINGLISH_CLINICAL_MAP:

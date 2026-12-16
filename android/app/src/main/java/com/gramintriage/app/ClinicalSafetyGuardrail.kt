@@ -23,7 +23,7 @@ object ClinicalSafetyGuardrail {
     private val SYMPTOM_RULES = listOf(
         PatternRule(
             "RF_CHEST_PAIN",
-            Regex("""(chest pain|crushing chest|pain radiating to (left )?arm|jaw pain|angina|सीने में (तेज )?दर्द|छाती में दर्द)""", RegexOption.IGNORE_CASE),
+            Regex("""(chest pain|crushing chest|pain radiating to (left )?arm|jaw pain|angina|seene mein (tez )?dard|chhati mein (tez )?dard|सीने में (तेज )?दर्द|छाती में दर्द)""", RegexOption.IGNORE_CASE),
             TriageLevel.EMERGENCY,
             "Possible Acute Coronary Syndrome (chest pain)",
             "संभावित हृदय आपातकाल (सीने में दर्द)"
@@ -37,14 +37,14 @@ object ClinicalSafetyGuardrail {
         ),
         PatternRule(
             "RF_UNCONSCIOUS_SEIZURE",
-            Regex("""(unconscious|unresponsive|convulsion|seizure|fitting|बेहोश|होश नहीं|दौरे|झटके)""", RegexOption.IGNORE_CASE),
+            Regex("""(unconscious|unresponsive|convulsion|seizure|fitting|\b(behosh|daure|jhatke|mirgi)\b|बेहोश|होश नहीं|दौरे|झटके|मिर्गी)""", RegexOption.IGNORE_CASE),
             TriageLevel.EMERGENCY,
             "Altered consciousness or seizures/convulsions",
             "बेहोशी या दौरे / झटके आना"
         ),
         PatternRule(
             "RF_SEVERE_RESPIRATORY",
-            Regex("""(severe breathlessness|gasping|chest indrawing|stridor|cyanosis|blue lips|पसली चलना|होंठ नीले|दम घुटना)""", RegexOption.IGNORE_CASE),
+            Regex("""(severe breathlessness|gasping|chest indrawing|stridor|cyanosis|blue lips|sa?ns (lene mein )?(bahut )?(taklif|dikkat|phul|ful)|पसली चलना|होंठ नीले|दम घुटना)""", RegexOption.IGNORE_CASE),
             TriageLevel.EMERGENCY,
             "Severe respiratory distress / chest indrawing / cyanosis",
             "गंभीर सांस की तकलीफ / पसली चलना"
@@ -58,7 +58,7 @@ object ClinicalSafetyGuardrail {
         ),
         PatternRule(
             "RF_SEVERE_TRAUMA_BLEED",
-            Regex("""(uncontrolled bleeding|severe bleeding|profuse bleeding|major burn|anaphylaxis|(बहुत\s+)?(अधिक|ज्यादा|तेज)\s*खून\s*(बह|आ))""", RegexOption.IGNORE_CASE),
+            Regex("""(uncontrolled bleeding|severe bleeding|profuse bleeding|major burn|anaphylaxis|(bahut|zyada|jyada)\s*khoon\s*(beh|aa)|(बहुत\s+)?(अधिक|ज्यादा|तेज)\s*खून\s*(बह|आ))""", RegexOption.IGNORE_CASE),
             TriageLevel.EMERGENCY,
             "Uncontrolled hemorrhage, major burn, or anaphylaxis",
             "अत्यधिक रक्तस्राव या गंभीर आपातकाल"
@@ -164,8 +164,9 @@ object ClinicalSafetyGuardrail {
             }
         }
 
-        if (req.pregnant && hasUnnegatedMatch(Regex("""(severe headache|blurred vision|swelling.*face|तेज सिरदर्द|धुंधला दिखना)""", RegexOption.IGNORE_CASE), req.symptoms)) {
-            hits.add(GuardrailHit("RF_PREGNANCY_PREECLAMPSIA", TriageLevel.EMERGENCY, "Pregnancy danger sign (possible preeclampsia)", "गर्भावस्था में खतरे का संकेत"))
+        val isPregnant = req.pregnant || Regex("""\b(pregnant|pregnancy|garbhvati)\b|गर्भवती|गर्भावस्था""", RegexOption.IGNORE_CASE).containsMatchIn(req.symptoms)
+        if (isPregnant && ((v.systolicBp != null && v.systolicBp >= 140) || hasUnnegatedMatch(Regex("""(severe headache|blurred vision|swelling.*face|epigastric|high fever|तेज सिरदर्द|धुंधला दिखना)""", RegexOption.IGNORE_CASE), req.symptoms))) {
+            hits.add(GuardrailHit("RF_PREGNANCY_PREECLAMPSIA", TriageLevel.EMERGENCY, "High-risk pregnancy danger sign (possible preeclampsia/sepsis)", "गर्भावस्था में गंभीर खतरे का संकेत (तुरंत अस्पताल ले जाएं)"))
         }
 
         for (rule in SYMPTOM_RULES) {

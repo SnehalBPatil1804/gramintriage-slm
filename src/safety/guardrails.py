@@ -26,7 +26,7 @@ EMERGENCY_SYMPTOM_RULES: list[tuple[str, str, str, str]] = [
     (
         "RF_CHEST_PAIN",
         r"(chest pain|crushing chest|pain radiating to (left )?arm|jaw pain|angina|"
-        r"सीने में (तेज )?दर्द|छाती में दर्द|बाएं हाथ में दर्द)",
+        r"seene mein (?:tez )?dard|chhati mein (?:tez )?dard|सीने में (तेज )?दर्द|छाती में दर्द|बाएं हाथ में दर्द)",
         "Possible Acute Coronary Syndrome (chest pain)",
         "संभावित हृदय आपातकाल (सीने में दर्द)",
     ),
@@ -40,14 +40,14 @@ EMERGENCY_SYMPTOM_RULES: list[tuple[str, str, str, str]] = [
     (
         "RF_UNCONSCIOUS_SEIZURE",
         r"(unconscious|unresponsive|not waking up|convulsion|seizure|fitting|fits|"
-        r"बेहोश|होश नहीं|दौरे|झटके|मिर्गी)",
+        r"\b(behosh|daure|jhatke|mirgi)\b|बेहोश|होश नहीं|दौरे|झटके|मिर्गी)",
         "Altered consciousness or active seizures/convulsions",
         "बेहोशी या दौरे / झटके आना",
     ),
     (
         "RF_SEVERE_RESPIRATORY",
         r"(severe breathlessness|gasping|unable to speak|chest indrawing|stridor|cyanosis|blue lips|"
-        r"पसली चलना|सांस लेने में बहुत तकलीफ|होंठ नीले|दम घुटना)",
+        r"sa?ns (?:lene mein )?(?:bahut )?(?:taklif|dikkat|phul|ful)|पसली चलना|सांस लेने में बहुत तकलीफ|होंठ नीले|दम घुटना)",
         "Severe respiratory distress / chest indrawing / cyanosis",
         "गंभीर सांस की तकलीफ / पसली चलना",
     ),
@@ -70,7 +70,7 @@ EMERGENCY_SYMPTOM_RULES: list[tuple[str, str, str, str]] = [
     (
         "RF_SEVERE_TRAUMA_BLEED",
         r"(uncontrolled bleeding|severe bleeding|profuse bleeding|major burn|electrocution|anaphylaxis|"
-        r"throat swelling|(बहुत\s+)?(अधिक|ज्यादा|तेज)\s*खून\s*(बह|आ)|गंभीर जलन|गले में सूजन)",
+        r"throat swelling|(?:bahut|zyada|jyada)\s*khoon\s*(?:beh|aa)|(?:बहुत\s+)?(?:अधिक|ज्यादा|तेज)\s*खून\s*(?:बह|आ)|गंभीर जलन|गले में सूजन)",
         "Uncontrolled hemorrhage, major burn, or anaphylaxis",
         "अत्यधिक रक्तस्राव, गंभीर जलन या एनाफिलेक्सिस",
     ),
@@ -265,10 +265,14 @@ def evaluate_deterministic_rules(req: TriageRequest) -> list[GuardrailHit]:
                 )
             )
 
-    # 2. Pregnancy + fever/edema/headache escalation
-    if req.pregnant and _has_unnegated_match(
-        r"(severe headache|blurred vision|swelling.*face|epigastric|high fever|तेज सिरदर्द|धुंधला दिखना)",
-        text,
+    # 2. Pregnancy + fever/edema/headache or elevated BP escalation
+    is_pregnant = req.pregnant or bool(re.search(r"\b(pregnant|pregnancy|garbhvati)\b|गर्भवती|गर्भावस्था", text))
+    if is_pregnant and (
+        (v.systolic_bp is not None and v.systolic_bp >= 140)
+        or _has_unnegated_match(
+            r"(severe headache|blurred vision|swelling.*face|epigastric|high fever|तेज सिरदर्द|धुंधला दिखना)",
+            text,
+        )
     ):
         hits.append(
             GuardrailHit(

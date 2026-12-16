@@ -192,8 +192,8 @@ object LlamaBridge {
         val searchQ = if (terms.isNotEmpty()) question else (if (activeIsClinical) activeReq?.symptoms ?: question else "")
         val refs = if (searchQ.isNotBlank()) FirstAidKbHelper.search(context, searchQ, limit = 3) else emptyList()
 
-        val ctxText = if (terms.isEmpty() && activeIsClinical && activeReq != null && activeRes != null) {
-            "Active Patient: Symptoms=${activeReq.symptoms}; RedFlags=${activeRes.redFlagsDetected.joinToString(", ")}."
+        val ctxText = if (terms.isEmpty() && activeIsClinical && activeRes != null) {
+            "Active Patient: Symptoms=${activeReq!!.symptoms}; RedFlags=${activeRes.redFlagsDetected.joinToString(", ")}."
         } else ""
 
         if (canUseRag) {
@@ -213,8 +213,8 @@ object LlamaBridge {
             }
         }
 
-        if (terms.isEmpty() && activeIsClinical && activeReq != null && activeRes != null) {
-            val plan = FirstAidGuides.buildAutoPlan(activeReq, activeRes)
+        if (terms.isEmpty() && activeIsClinical && activeRes != null) {
+            val plan = FirstAidGuides.buildAutoPlan(activeReq!!, activeRes)
             val text = if (plan.cards.isNotEmpty()) {
                 val c = plan.cards.first()
                 val title = if (isHindi) c.titleHi else c.titleEn
