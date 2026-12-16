@@ -317,6 +317,17 @@ class TestTriagePipeline(unittest.TestCase):
         self.assertEqual(meta_norm["backend"], "clinical_input_check")
         self.assertEqual(meta_norm["non_clinical_kind"], "wellness")
 
+        # Arbitrary casual small-talk must also stay instant with zero random KB hits
+        for casual in ("what is your name?", "whats up bro", "hiiii!", "good morning", "bye see you"):
+            res_c = answer_first_aid_question(casual, use_rag_slm=True)
+            self.assertEqual(res_c["backend"], "offline_greeting_response", msg=casual)
+            self.assertEqual(res_c["references"], [], msg=casual)
+
+        # Negated wellness ("I am NOT feeling well") MUST NOT be treated as healthy!
+        unwell_req = TriageRequest(age_years=30, sex="Female", symptoms="I am not feeling well", vitals=PatientVitals(temp_c=37.0, spo2=98))
+        _, meta_unwell = engine.predict(unwell_req, enable_guardrail=True)
+        self.assertNotEqual(meta_unwell["backend"], "clinical_input_check")
+
         # Critical vitals ("silent hypoxia") must NEVER be skipped even if patient says "I am fine"
         hyp_req = TriageRequest(age_years=60, sex="Male", symptoms="I am fine", vitals=PatientVitals(temp_c=37.0, spo2=86))
         resp_hyp, meta_hyp = engine.predict(hyp_req, enable_guardrail=True)

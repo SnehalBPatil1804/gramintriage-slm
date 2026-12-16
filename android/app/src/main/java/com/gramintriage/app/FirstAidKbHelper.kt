@@ -14,39 +14,52 @@ data class FirstAidKbEntry(
 object FirstAidKbHelper {
     private val STOPWORDS = setOf(
         "the", "and", "for", "with", "what", "when", "how", "why", "who", "where", "should", "could",
-        "would", "can", "you", "your", "help", "first", "aid", "treat", "treatment", "care",
+        "would", "can", "you", "your", "yours", "help", "first", "aid", "treat", "treatment", "care",
         "person", "patient", "someone", "anyone", "they", "them", "this", "that", "have", "has", "had",
         "main", "symptoms", "symptom", "do", "not", "does", "did", "are", "was", "were", "being", "been",
-        "fine", "well", "good", "bad", "okay", "ok", "alright", "hello", "hey", "namaste", "namaskar",
-        "thanks", "thank", "welcome", "morning", "evening", "afternoon", "night", "doing", "going", "tell",
+        "fine", "well", "good", "bad", "great", "awesome", "cool", "super", "happy", "nice", "meet",
+        "okay", "ok", "alright", "hello", "helo", "hey", "hii", "namaste", "namaskar",
+        "thanks", "thank", "thx", "welcome", "morning", "evening", "afternoon", "night", "doing", "going", "tell",
         "something", "anything", "nothing", "everything", "there", "here", "just", "very", "much",
         "more", "most", "some", "any", "only", "about", "know", "want", "need", "used", "using",
         "mild", "minor", "slight", "little", "normal", "healthy", "right", "now", "today", "yesterday",
-        "wrong", "problem", "issue", "checking", "testing", "test",
-        "mein", "me", "inko", "isko", "unko", "kaise", "karu", "kare", "karna", "kya", "madad",
+        "wrong", "problem", "issue", "complaints", "checking", "testing", "test",
+        "name", "whats", "sup", "bye", "goodbye", "later", "joke", "weather", "made", "built", "created",
+        "mein", "me", "inko", "isko", "unko", "kaise", "karu", "kare", "karna", "kya", "kaun", "naam", "madad",
         "batao", "hai", "hain", "tha", "thi", "gaya", "liye", "aur", "bahut", "lag", "hua", "hui",
         "raha", "rahi", "par", "koi", "nahi", "theek", "thik", "accha", "achha", "badhiya", "sab",
         "haal", "chaal", "hum", "aap", "tum", "kaisa", "kaisi", "hoon", "hu", "नमस्ते", "ठीक", "अच्छा",
         "last", "two", "one", "three", "four", "five", "day", "days", "week", "weeks", "since",
-        "got", "feel", "feeling", "please", "sir", "doctor"
+        "got", "feel", "feeling", "please", "sir", "madam", "doctor"
     )
 
     private val NON_CLINICAL_WORDS = STOPWORDS + setOf(
-        "i", "hi", "am", "is", "be", "for", "me", "my", "but", "all", "no", "none", "who", "mai"
+        "i", "im", "hi", "am", "is", "be", "for", "me", "my", "we", "our", "us",
+        "but", "all", "no", "none", "who", "mai", "up", "time", "app", "bot", "slm",
+        "ai", "gramintriage", "say", "talk", "chat", "bro", "friend", "yes", "yeah",
+        "yep", "nope", "nah", "lol", "haha", "hehe", "hmm", "gm", "gn", "ty", "tq"
+    )
+
+    private val UNWELL_NEGATIONS = listOf(
+        "not fine", "not well", "not good", "not feeling", "not ok", "not okay",
+        "not healthy", "theek nahi", "thik nahi", "अच्छा नहीं", "ठीक नहीं"
     )
 
     private val WELLNESS_PHRASES = listOf(
         "i am fine", "i'm fine", "im fine", "am fine", "feeling fine", "feeling good",
-        "feeling well", "doing fine", "doing well", "doing good", "all good", "all well",
-        "i am ok", "i'm ok", "i am okay", "i'm okay", "nothing wrong", "no problem",
+        "feeling well", "feeling great", "doing fine", "doing well", "doing good",
+        "all good", "all well", "i am good", "i'm good", "i am great", "i am ok",
+        "i'm ok", "i am okay", "i'm okay", "nothing wrong", "no problem",
         "no symptoms", "no complaints", "healthy", "sab theek", "sab thik", "main theek",
         "mai theek", "सब ठीक", "मैं ठीक", "कोई समस्या नहीं", "कोई दिक्कत नहीं"
     )
 
     private val GREETING_PHRASES = listOf(
         "how are you", "how r u", "how do you do", "who are you", "what can you do",
-        "good morning", "good afternoon", "good evening", "good night",
-        "hello", "hi", "hey", "namaste", "namaskar", "thank you", "thanks", "नमस्ते"
+        "what is your name", "whats your name", "what's your name", "whats up", "what's up",
+        "nice to meet you", "who made you", "who built you", "who created you", "tell me a joke",
+        "good morning", "good afternoon", "good evening", "good night", "good job",
+        "hello", "hi", "hey", "namaste", "namaskar", "thank you", "thanks", "bye", "goodbye", "see you", "take care", "नमस्ते"
     )
 
     fun hasAbnormalVitals(vitals: PatientVitals?): Boolean {
@@ -64,13 +77,20 @@ object FirstAidKbHelper {
         if (cleaned.isEmpty()) return "greeting"
         if (hasAbnormalVitals(vitals)) return null
 
-        val tokens = Regex("""[\w\u0900-\u097F']+""").findAll(cleaned).map { it.value.trim('\'') }.toList()
-        if (tokens.isEmpty()) return "greeting"
-        if (!tokens.all { it in NON_CLINICAL_WORDS }) return null
+        val rawTokens = Regex("""[\w\u0900-\u097F']+""").findAll(cleaned).map { it.value.trim('\'') }.toList()
+        if (rawTokens.isEmpty()) return "greeting"
+
+        val joinedRaw = rawTokens.joinToString(" ")
+        if (UNWELL_NEGATIONS.any { it in joinedRaw }) return null
+
+        val tokens = rawTokens.map { t ->
+            if (t in NON_CLINICAL_WORDS) t else Regex("""(.)\1{2,}""").replace(t, "$1")
+        }
+        if (!tokens.all { it in NON_CLINICAL_WORDS || it.all(Char::isDigit) }) return null
 
         val joined = tokens.joinToString(" ")
         if (WELLNESS_PHRASES.any { it in joined }) return "wellness"
-        if (GREETING_PHRASES.any { it in joined } || tokens.size <= 4) return "greeting"
+        if (GREETING_PHRASES.any { it in joined } || tokens.size <= 6) return "greeting"
         return "greeting"
     }
 
